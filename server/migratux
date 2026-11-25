@@ -15,6 +15,9 @@
 #   migratux collect USER@WINDOWS-IP
 #                                   run inventory + backup on a Windows PC from here, over SSH
 #                                   (needs the OpenSSH server on the Windows PC, docs/lab-setup.md)
+#   migratux scan [NETWORK]         list the devices in the client network (default: the network
+#                                   of SERVER_IP, or e.g. 192.168.80.0/24): IP, MAC, Windows or
+#                                   not, reachable for 'collect', already known to MigraTux
 #
 # HOST is the Windows computer name = the folder in the share. A job stays
 # until the client reports that it is done. Settings: server/.env.
@@ -30,7 +33,7 @@ MIN_DISK_MB=25000
 MIN_RAM_MB=3000
 
 usage() {
-    sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 2
 }
 
@@ -358,6 +361,130 @@ cmd_collect() {
     echo "Weiter mit: ./migratux status $host   und   ./migratux start $host"
 }
 
+SCAN_PORTS="22 445 3389"
+
+# scan_network: the network of SERVER_IP on PXE_INTERFACE as A.B.C.D/NN.
+scan_network() {
+    local cidr
+    cidr="$(ip -4 -o addr show dev "$PXE_INTERFACE" 2> /dev/null | grep -o "inet $SERVER_IP/[0-9]*" | head -n 1)"
+    [[ -n "$cidr" ]] || mtx_die "scan: $PXE_INTERFACE does not have the address $SERVER_IP (ip -4 -br addr). Check server/.env or give the network: migratux scan 192.168.80.0/24"
+    echo "${cidr#inet }"
+}
+
+# scan_addresses CIDR: every host address of the network, one per line.
+scan_addresses() {
+    local ip="${1%/*}" bits="${1#*/}" a b c d n first last i
+    [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$ ]] || mtx_die "scan: '$1' is not a network like 192.168.80.0/24"
+    (( bits >= 22 && bits <= 30 )) || mtx_die "scan: /$bits is not supported, use a network from /22 (1022 addresses) to /30"
+    IFS=. read -r a b c d <<< "$ip"
+    n=$(( (a << 24) | (b << 16) | (c << 8) | d ))
+    first=$(( (n & (0xffffffff << (32 - bits) & 0xffffffff)) + 1 ))
+    last=$(( first + (1 << (32 - bits)) - 3 ))
+    for (( i = first; i <= last; i++ )); do
+        echo "$(( i >> 24 & 255 )).$(( i >> 16 & 255 )).$(( i >> 8 & 255 )).$(( i & 255 ))"
+    done
+}
+
+# scan_probe DIR < addresses: try the ports of every address at the same time.
+# An open port leaves the file DIR/<ip>.<port>; for port 22 it holds the
+# greeting of the SSH server ("SSH-2.0-OpenSSH_for_Windows_9.5").
+scan_probe() {
+    local dir="$1" addr port
+    while read -r addr; do
+        [[ "$addr" != "$SERVER_IP" ]] || continue
+        for port in $SCAN_PORTS; do
+            # shellcheck disable=SC2016  # $0 and $1 belong to the inner bash
+            timeout 2 bash -c 'exec 3<> "/dev/tcp/$0/$1" || exit 1
+                : > "$2/$0.$1"
+                if [ "$1" = 22 ]; then IFS= read -r -t 1 line <&3; printf "%s\n" "$line" > "$2/$0.$1"; fi' \
+                "$addr" "$port" "$dir" 2> /dev/null &
+        done
+    done
+    wait
+}
+
+cmd_scan() {
+    local net results="" own=0 dir host mac addr rest state system ssh known banner n=0 hint=0
+    local -A host_of=() mac_of=()
+    [[ $# -le 1 ]] || usage
+    net="${1:-}"
+    [[ "$net" != -* ]] || usage
+    [[ -n "$net" ]] || net="$(scan_network)"
+
+    # MTX_SCAN_RESULTS: test hook, a folder with ready probe results.
+    results="${MTX_SCAN_RESULTS:-}"
+    if [[ -z "$results" ]]; then
+        results="$(mktemp -d)"
+        own=1
+        echo "Suche Geräte in $net (dauert ein paar Sekunden) ..."
+        scan_addresses "$net" > "$results/.addresses"
+        scan_probe "$results" < "$results/.addresses"
+    else
+        scan_addresses "$net" > /dev/null
+    fi
+
+    for dir in "$MTX_SHARE"/*/; do
+        [[ -d "$dir" ]] || continue
+        dir="${dir%/}"
+        host="$(basename "$dir")"
+        [[ "$host" != _* ]] || continue
+        while read -r mac; do
+            [[ -z "$mac" ]] || host_of["$mac"]="$host"
+        done < <(mtx_host_macs "$dir")
+    done
+
+    # Every device that answered leaves its MAC in the neighbour table, also
+    # a Windows PC whose firewall closes all ports.
+    while read -r addr rest; do
+        [[ "$rest" == *lladdr* ]] || continue
+        state="${rest##* }"
+        [[ "$state" != FAILED && "$state" != INCOMPLETE ]] || continue
+        mac="${rest#*lladdr }"
+        mac_of["$addr"]="${mac%% *}"
+    done < <(ip -4 neigh show dev "$PXE_INTERFACE" 2> /dev/null)
+    for dir in "$results"/*.*; do
+        [[ -f "$dir" ]] || continue
+        addr="$(basename "$dir")"
+        addr="${addr%.*}"
+        [[ -n "${mac_of[$addr]:-}" ]] || mac_of["$addr"]="unbekannt"
+    done
+
+    printf '%-16s %-18s %-22s %-5s %s\n' "IP" "MAC" "System" "SSH" "MigraTux"
+    while read -r addr; do
+        [[ -n "$addr" ]] || continue
+        mac="${mac_of[$addr],,}"
+        system="unbekannt"; ssh="nein"; known="-"; banner=""
+        if [[ -e "$results/$addr.22" ]]; then
+            ssh="ja"
+            banner="$(head -n 1 "$results/$addr.22" | tr -d '\r')"
+        fi
+        if [[ "$banner" == *Windows* ]]; then
+            system="Windows"
+        elif [[ -e "$results/$addr.445" || -e "$results/$addr.3389" ]]; then
+            system="Windows (vermutlich)"
+        elif [[ -n "$banner" ]]; then
+            system="kein Windows"
+        fi
+        if [[ -n "${host_of[$mac]:-}" ]]; then
+            host="${host_of[$mac]}"
+            known="$host (Backup nein)"
+            [[ ! -s "$MTX_SHARE/$host/manifest.sha256" ]] || known="$host (Backup ja)"
+        fi
+        [[ "$system" != Windows* || "$ssh" != nein ]] || hint=1
+        printf '%-16s %-18s %-22s %-5s %s\n' "$addr" "$mac" "$system" "$ssh" "$known"
+        n=$((n + 1))
+    done < <(printf '%s\n' "${!mac_of[@]}" | sort -t. -k1,1n -k2,2n -k3,3n -k4,4n)
+    [[ $own -eq 0 ]] || rm -rf "$results"
+
+    echo
+    echo "$n Gerät(e) in $net gefunden (ohne diesen Server)."
+    echo "System 'Windows' + SSH 'ja':  ./migratux collect BENUTZER@IP"
+    if [[ $hint -eq 1 ]]; then
+        echo "Windows mit SSH 'nein': dort zuerst den OpenSSH-Server einschalten (docs/lab-setup.md, Teil 3)."
+    fi
+    echo "'unbekannt' = antwortet, aber alle geprüften Ports ($SCAN_PORTS) sind zu: Router, Drucker oder ein Windows-PC mit Firewall."
+}
+
 main() {
     local cmd="${1:-}"
     [[ -n "$cmd" ]] || usage
@@ -376,6 +503,7 @@ main() {
         assign)   cmd_assign "$@" ;;
         unassign) cmd_unassign "$@" ;;
         collect)  cmd_collect "$@" ;;
+        scan)     cmd_scan "$@" ;;
         *)        usage ;;
     esac
 }

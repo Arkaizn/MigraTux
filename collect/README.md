@@ -7,6 +7,7 @@ Runs on the Windows PC before the migration. Milestones M1 (inventory) and M2 (b
 | `Get-Inventory.ps1` | writes `inventory-<HOSTNAME>.csv` in the format of [`docs/contracts/inventory-csv.md`](../docs/contracts/inventory-csv.md): apps, user folders, printers, network, hardware. **Baseline**: the teammate's script may replace it or be merged into it, as long as the CSV matches the contract. | no; without admin only the current user's folders |
 | `Backup-ToServer.ps1` | copies the user folders from the CSV and the CSV to `\\server\migratux\<HOSTNAME>\`, checks free space first, verifies every file, writes `manifest.sha256` last | no |
 | `Test-InventoryCsv.ps1` | checks a CSV against the contract | no |
+| `Enable-Ssh.ps1` | one-time: installs and starts the Windows OpenSSH server and opens port 22, so the server can run the two scripts above with `./migratux collect USER@IP`. One line on the PC, see [lab-setup.md](../docs/lab-setup.md), part 3 | **yes**, and internet |
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass

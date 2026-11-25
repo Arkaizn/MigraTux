@@ -29,7 +29,8 @@ Difference to the other guides: [M5](M5-reconfigure.md) installs on the spare VM
   cd server && ./setup.sh && docker compose up -d
   docker compose ps          # samba, pxe, nfs, http: all "running"
   ```
-- Start `mtx-win` and log in once. Put a file `ROLLBACK-TEST.txt` with today's date on the Desktop. Note the IP (`ipconfig`) and the user name (`whoami`). Leave Windows running.
+- Start `mtx-win` and log in once. Put a file `ROLLBACK-TEST.txt` with today's date on the Desktop. Note the user name (`whoami`). Leave Windows running.
+- Find the IP of `mtx-win` from the server: `cd ~/MigraTux/server && ./migratux scan`. It is the line with System `Windows` and SSH `ja`. (Or `ipconfig` on Windows.)
 - In the commands below replace `vmadmin@192.168.80.131` with your Windows user and IP, and `<HOST>` with the Windows computer name (the server prints it in step 1).
 - Safety net: you take the VMware snapshot `win-before-migration` in step 3, when Windows is shut down.
 
@@ -65,6 +66,7 @@ Difference to the other guides: [M5](M5-reconfigure.md) installs on the spare VM
 9. On `mtx-server`: `./migratux status <HOST> > ~/m56-status.txt; docker compose logs http > ~/m56-http.log; cp data/log/migratux.log ~/m56-migratux.log`
 
 ## Expected result
+- [ ] Before step 1: `migratux scan` lists `mtx-win` with its MAC, System `Windows`, SSH `ja`; after step 1 the last column shows `<HOST> (Backup ja)`.
 - [ ] Step 1: no typing on Windows; `collect` ends with `<HOST> is ready`; `migratux status` shows `Backup: ja (N Dateien)`.
 - [ ] Step 4: the image is uploaded before anything is installed. Duration ____ min, size ____ GB (`ls -lh data/images/<HOST>/`).
 - [ ] Step 4: no input between the network boot and the login screen; status ends with `finished` and `PXE-Job: keiner`.

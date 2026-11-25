@@ -47,7 +47,7 @@ clean snapshots of the lab. Do them in this order, so a problem shows up in the 
 | 5 | `M5-reconfigure.md` | full chain: apps and files arrive on Linux | all three | 90 min |
 | 6 | `M6-rollback.md` | break it on purpose, roll back to Windows | server, win | 2 h |
 | 7 | `M7-cli.md` | `migratux` command and the info screen | server | 15 min |
-| 5+6 | `M5-M6-from-server.md` (new 2026-11-25, can replace 5 and the rollback part of 6) | everything typed on the server: `migratux collect` runs inventory + backup on Windows over SSH, the Windows PC becomes Linux, then rollback | server, win | 2.5 h |
+| 5+6 | `M5-M6-from-server.md` (new 2026-11-25, can replace 5 and the rollback part of 6) | everything typed on the server: `migratux scan` finds the Windows PC, `migratux collect` runs inventory + backup on Windows over SSH, the Windows PC becomes Linux, then rollback | server, win | 2.5 h |
 
 Each guide ends with "What to send back". Paste that to Claude; failures become fix tasks.
 

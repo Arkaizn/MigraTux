@@ -103,4 +103,6 @@ Next:
   docker compose ps                     # all four must be "running"
   ./migratux status                     # list clients and jobs
 Windows share: \\\\$SERVER_IP\\$SHARE_NAME   (user $SMB_USER)
+SSH on a Windows PC, once, in an administrator PowerShell there:
+  iex (curl.exe -sL https://raw.githubusercontent.com/Arkaizn/MigraTux/main/collect/Enable-Ssh.ps1 | Out-String)
 EOF

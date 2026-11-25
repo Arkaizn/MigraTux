@@ -83,6 +83,14 @@ setup() {
     grep -q 'map to guest = never' "$DATA/conf/smb.conf"
 }
 
+@test "setup prints the one-line command that switches on SSH on a Windows PC (https, not from this server)" {
+    run "$SETUP" --no-build
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"iex (curl.exe -sL https://raw.githubusercontent.com/Arkaizn/MigraTux/main/collect/Enable-Ssh.ps1 | Out-String)"* ]]
+    [[ "$output" != *"http://"*"Enable-Ssh"* ]]
+    [ ! -e "$DATA/http/files/Enable-Ssh.ps1" ]
+}
+
 @test "client bundle holds the scripts the client needs" {
     "$SETUP" --no-build
     run tar -tzf "$DATA/http/files/migratux-client.tar.gz"
@@ -389,6 +397,72 @@ collect_sent_script() {
     run "$CLI" collect vmadmin@192.168.80.131
     [ "$status" -eq 1 ]
     [[ "$output" == *"no new backup arrived"* ]]
+}
+
+# ---- migratux scan ----
+
+# A fake network: the server's address and four neighbours (one is gone).
+make_scan_network() {
+    make_stub ip 'case "$*" in
+    *"addr show dev ens33"*) echo "2: ens33    inet 192.168.80.10/24 brd 192.168.80.255 scope global ens33" ;;
+    *"neigh show dev ens33"*)
+        echo "192.168.80.2 lladdr 00:50:56:E0:00:02 STALE"
+        echo "192.168.80.131 lladdr 00:0C:29:AB:CD:EF REACHABLE"
+        echo "192.168.80.140 lladdr 00:0c:29:11:22:33 REACHABLE"
+        echo "192.168.80.150 lladdr 00:0c:29:44:55:66 DELAY"
+        echo "192.168.80.77  FAILED" ;;
+    esac'
+    export MTX_SCAN_RESULTS="$BATS_TEST_TMPDIR/scan"
+    mkdir -p "$MTX_SCAN_RESULTS"
+    echo "SSH-2.0-OpenSSH_for_Windows_9.5" > "$MTX_SCAN_RESULTS/192.168.80.131.22"
+    : > "$MTX_SCAN_RESULTS/192.168.80.131.445"
+    : > "$MTX_SCAN_RESULTS/192.168.80.140.3389"
+    echo "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13" > "$MTX_SCAN_RESULTS/192.168.80.150.22"
+}
+
+@test "scan lists the devices with MAC, system, SSH and the known host" {
+    make_client_folder "$DATA/share"
+    make_scan_network
+    run "$CLI" scan
+    [ "$status" -eq 0 ]
+    [[ "$output" =~ 192\.168\.80\.131\ +00:0c:29:ab:cd:ef\ +Windows\ +ja\ +KMU-PC01\ \(Backup\ ja\) ]]
+    [[ "$output" =~ 192\.168\.80\.140\ +00:0c:29:11:22:33\ +Windows\ \(vermutlich\)\ +nein\ +- ]]
+    [[ "$output" =~ 192\.168\.80\.150\ +00:0c:29:44:55:66\ +kein\ Windows\ +ja\ +- ]]
+    [[ "$output" =~ 192\.168\.80\.2\ +00:50:56:e0:00:02\ +unbekannt\ +nein\ +- ]]
+    [[ "$output" != *"192.168.80.77"* ]]
+    [[ "$output" == *"4 Gerät(e) in 192.168.80.10/24"* ]]
+    [[ "$output" == *"OpenSSH-Server einschalten"* ]]
+}
+
+@test "scan sorts by address and marks a known PC without finished backup" {
+    make_client_folder "$DATA/share"
+    rm "$DATA/share/KMU-PC01/manifest.sha256"
+    make_scan_network
+    run "$CLI" scan 192.168.80.0/24
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"KMU-PC01 (Backup nein)"* ]]
+    [ "$(echo "$output" | grep -o '^192\.168\.80\.[0-9]*' | tr '\n' ' ')" = "192.168.80.2 192.168.80.131 192.168.80.140 192.168.80.150 " ]
+}
+
+@test "scan refuses a wrong or too large network and a wrong interface" {
+    make_scan_network
+    run "$CLI" scan 192.168.80
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"is not a network"* ]]
+    run "$CLI" scan 10.0.0.0/8
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"/8 is not supported"* ]]
+    make_stub ip 'exit 0'
+    run "$CLI" scan
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"does not have the address 192.168.80.10"* ]]
+}
+
+@test "scan probes for real: nothing answers without a network, no error" {
+    make_stub ip 'case "$*" in *"addr show"*) echo "2: ens33    inet 192.168.80.10/29 scope global ens33" ;; esac'
+    run "$CLI" scan
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"0 Gerät(e) in 192.168.80.10/29"* ]]
 }
 
 @test "unknown command prints the usage and exits 2" {

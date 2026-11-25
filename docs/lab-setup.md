@@ -78,7 +78,11 @@ Start the Windows Client, log in and open **Windows PowerShell**.
    ```powershell
    cd C:\; Rename-Item C:\Migratux Migratux-old
    ```
-3. Switch on the OpenSSH server, so the MigraTux server can start the inventory and the backup on this PC (`./migratux collect`). Open **Windows PowerShell as administrator** (right click → Run as administrator):
+3. Switch on the OpenSSH server, so the MigraTux server can start the inventory and the backup on this PC (`./migratux collect`). Open **Windows PowerShell as administrator** (right click → Run as administrator) and run this one line (it loads the script from GitHub over HTTPS):
+   ```powershell
+   iex (curl.exe -sL https://raw.githubusercontent.com/Arkaizn/MigraTux/main/collect/Enable-Ssh.ps1 | Out-String)
+   ```
+   The last lines must be green `the SSH server is running` and the `./migratux collect …` command for the server. Needs internet and can take a few minutes. The same by hand, if GitHub is not reachable:
    ```powershell
    Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
    Set-Service sshd -StartupType Automatic; Start-Service sshd
@@ -87,7 +91,7 @@ Start the Windows Client, log in and open **Windows PowerShell**.
    }
    Get-Service sshd; ipconfig | Select-String IPv4
    ```
-   `sshd` must say `Running`. The first line needs internet and can take a few minutes. Write down the IPv4 address and the Windows user name (`whoami`, the part after `\`). The user needs a password: SSH does not log in without one.
+   `sshd` must say `Running`. Write down the IPv4 address and the Windows user name (`whoami`, the part after `\`). The user needs a password: SSH does not log in without one.
 4. Shut Windows down, take a snapshot and name it `win-clean`. If your `win-clean` still has the old zip copy, do this part once more and replace the snapshot.
 
 ## 4. Test

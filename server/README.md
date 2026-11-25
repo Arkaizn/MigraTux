@@ -34,7 +34,10 @@ Run `./setup.sh` again after every `git pull` or change of `.env`: it keeps the 
 ./migratux assign HOST MAC               lab: install HOST on another machine
 ./migratux unassign HOST
 ./migratux collect USER@WINDOWS-IP       inventory + backup on a Windows PC, started from here (SSH)
+./migratux scan [NETWORK]                which devices are in the client network, which are Windows
 ```
+
+`scan` tries the ports 22, 445 and 3389 on every address of the network of `SERVER_IP` (or of `NETWORK`, e.g. `192.168.80.0/24`, at most /22) and reads the MAC addresses from the server's neighbour table. No extra package, no root. "Windows" = its SSH server says so; "Windows (vermutlich)" = file sharing or remote desktop is open; "unbekannt" = the device answers but all three ports are closed (router, printer, or a Windows PC behind its firewall). A PC that was switched off a moment ago can still be listed for a minute. The last column shows the MigraTux name if the MAC is in an inventory.
 
 `collect` copies `collect/*.ps1` into the share (`_tools/`), logs in to the Windows PC over SSH (it asks for the Windows password) and runs them there. The Windows PC needs the OpenSSH server once ([lab-setup.md](../docs/lab-setup.md), part 3) but no copy of the repo.
 
