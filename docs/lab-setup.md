@@ -18,7 +18,7 @@ Your computer needs 16 GB RAM, 150 GB free disk space and internet.
 2. In VMware: **File → Open** and choose the `.vmx` file. Do this for all three.
 3. If VMware asks "moved or copied?", choose **I Copied It**.
 4. Open the settings of each VM and check:
-   - Network Adapter is **NAT** (all three)
+   - Network Adapter is **NAT** (all three). NAT also gives the VMs their IP addresses (DHCP); MigraTux needs that and does not hand out addresses itself. Do not switch off the DHCP of the NAT network in the Virtual Network Editor.
    - `mtx-client-pxe` has **8 GB** memory
    - `mtx-client-pxe` has firmware type **UEFI** (**VM → Settings → Options → Advanced → Firmware type**). With BIOS the network boot ends with "Operating System not found". If you see that message, check this setting first.
 5. Take a snapshot of `mtx-client-pxe` (**VM → Snapshot → Take Snapshot**) and name it `pxe-empty`.

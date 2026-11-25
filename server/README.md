@@ -2,6 +2,13 @@
 
 Milestones M3 (stack), M6 (disk images) and M7 (`migratux` command). Runs on `mtx-server` (Ubuntu Server 24.04 with Docker) or the server laptop. **Lab prototype: no TLS, passwords are served over plain HTTP.**
 
+## Requirements
+
+- **A DHCP server in the client network** (the router, or VMware NAT in the lab). MigraTux does not hand out IP addresses: the `pxe` service only adds the boot information to the answers of the existing DHCP server (proxy-DHCP). Without a DHCP server no PC gets an address and the network boot does not start.
+- The server and the PCs are in the same network (same subnet, no router in between).
+- The PCs boot in **UEFI** mode, not legacy BIOS.
+- The server: Linux with Docker and Docker Compose, a fixed IP address (`SERVER_IP` in `.env`), internet, and disk space for the ISO (8 GB), the user data and one disk image per PC.
+
 ## Start
 
 ```bash

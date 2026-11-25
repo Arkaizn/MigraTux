@@ -12,6 +12,12 @@ The idea: a technician starts MigraTux, and each PC is migrated with as little m
 
 Status: prototype. All parts (M1–M7) are written and pass the automatic tests, but **none has been tested on real VMs yet**. Plain-language overview: [docs/progress.md](docs/progress.md). Test lab setup (three VMs): [docs/lab-setup.md](docs/lab-setup.md).
 
+## Requirements
+
+- A **DHCP server** in the network of the PCs (router, or VMware NAT in the lab). MigraTux does not hand out IP addresses itself; it only adds the network-boot information.
+- PCs that boot in **UEFI** mode, in the same network as the MigraTux server.
+- A Linux server with Docker. Details: [server/README.md](server/README.md).
+
 ## How a migration runs
 
 ```
