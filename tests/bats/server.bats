@@ -322,6 +322,75 @@ make_image() {
     [[ "$output" == *"installed: Ubuntu ist installiert, Neustart"* ]]
 }
 
+# ---- migratux collect (inventory + backup started from the server) ----
+
+# The PowerShell that the fake ssh was asked to run, decoded.
+collect_sent_script() {
+    sed -n 's/.*-EncodedCommand //p' "$STUB_LOG" | base64 -d | iconv -f UTF-16LE -t UTF-8
+}
+
+@test "collect refuses a target without USER@" {
+    make_stub ssh 'exit 0'
+    run "$CLI" collect 192.168.80.131
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"needs USER@WINDOWS-IP"* ]]
+    [ ! -s "$STUB_LOG" ]
+}
+
+@test "collect puts the scripts into the share and runs inventory + backup over ssh" {
+    # The fake Windows PC: its backup arrives while ssh runs.
+    make_stub ssh 'sleep 1.1; mkdir -p "$DATA/share/KMU-PC01"; echo x > "$DATA/share/KMU-PC01/manifest.sha256"'
+    export DATA
+    run "$CLI" collect vmadmin@192.168.80.131
+    [ "$status" -eq 0 ]
+    for f in Get-Inventory.ps1 Backup-ToServer.ps1 Test-InventoryCsv.ps1; do
+        cmp "$ROOT/collect/$f" "$DATA/share/_tools/$f"
+    done
+    grep -q '^ssh .* vmadmin@192.168.80.131 powershell.exe .*-ExecutionPolicy Bypass -EncodedCommand ' "$STUB_LOG"
+    run collect_sent_script
+    [[ "$output" == *"\$share = '\\\\192.168.80.10\\migratux'"* ]]
+    [[ "$output" == *"net.exe use \$share 'Lab-Pass1' '/user:migratux'"* ]]
+    [[ "$output" == *"'_tools\\*.ps1'"* ]]
+    [[ "$output" == *"Get-Inventory.ps1"* ]]
+    [[ "$output" == *"Backup-ToServer.ps1') -InventoryPath"*"-Destination \$share"* ]]
+    run "$CLI" status
+    [[ "$output" != *"_tools"* ]]
+}
+
+@test "collect names the new host and the next command" {
+    make_stub ssh 'sleep 1.1; mkdir -p "$DATA/share/KMU-PC01"; echo x > "$DATA/share/KMU-PC01/manifest.sha256"'
+    export DATA
+    run "$CLI" collect vmadmin@192.168.80.131
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"KMU-PC01 is ready"* ]]
+    [[ "$output" == *"./migratux start KMU-PC01"* ]]
+}
+
+@test "collect fails clearly without SSH connection, on low space and on failed files" {
+    make_stub ssh 'exit 255'
+    run "$CLI" collect vmadmin@192.168.80.131
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"no SSH connection"* ]]
+
+    make_stub ssh 'exit 3'
+    run "$CLI" collect vmadmin@192.168.80.131
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"not enough free space"* ]]
+
+    make_stub ssh 'exit 4'
+    run "$CLI" collect vmadmin@192.168.80.131
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"NOT complete"* ]]
+}
+
+@test "collect does not trust a success without a new backup on the server" {
+    make_client_folder "$DATA/share"
+    make_stub ssh 'exit 0'
+    run "$CLI" collect vmadmin@192.168.80.131
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"no new backup arrived"* ]]
+}
+
 @test "unknown command prints the usage and exits 2" {
     run "$CLI" frobnicate
     [ "$status" -eq 2 ]

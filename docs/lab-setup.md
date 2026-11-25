@@ -78,7 +78,17 @@ Start the Windows Client, log in and open **Windows PowerShell**.
    ```powershell
    cd C:\; Rename-Item C:\Migratux Migratux-old
    ```
-3. Shut Windows down, take a snapshot and name it `win-clean`. If your `win-clean` still has the old zip copy, do this part once more and replace the snapshot.
+3. Switch on the OpenSSH server, so the MigraTux server can start the inventory and the backup on this PC (`./migratux collect`). Open **Windows PowerShell as administrator** (right click → Run as administrator):
+   ```powershell
+   Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+   Set-Service sshd -StartupType Automatic; Start-Service sshd
+   if (-not (Get-NetFirewallRule -Name mtx-sshd -ErrorAction SilentlyContinue)) {
+       New-NetFirewallRule -Name mtx-sshd -DisplayName 'MigraTux SSH' -Direction Inbound -Protocol TCP -LocalPort 22 -Action Allow | Out-Null
+   }
+   Get-Service sshd; ipconfig | Select-String IPv4
+   ```
+   `sshd` must say `Running`. The first line needs internet and can take a few minutes. Write down the IPv4 address and the Windows user name (`whoami`, the part after `\`). The user needs a password: SSH does not log in without one.
+4. Shut Windows down, take a snapshot and name it `win-clean`. If your `win-clean` still has the old zip copy, do this part once more and replace the snapshot.
 
 ## 4. Test
 
@@ -92,6 +102,8 @@ Yes, every guide must be tested. Do them in this order:
 6. [M5: full chain, apps and files arrive on Linux](testing/M5-reconfigure.md)
 7. [M6: rollback to Windows](testing/M6-rollback.md)
 8. [M7: control command and info screen](testing/M7-cli.md)
+
+Instead of 6 and 7 one after the other: [full migration of the Windows PC and rollback, steered from the server](testing/M5-M6-from-server.md). It covers M5 on the real PC and the rollback of M6 (not the broken install of M6).
 
 Every guide starts from the clean snapshots (`server-clean`, `win-clean`, `pxe-empty`) and tells you which VMs it needs.
 At the end of each guide, fill in "What to send back" and send it with the log files.

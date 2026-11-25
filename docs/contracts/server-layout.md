@@ -14,6 +14,7 @@ One folder per client, named like the Windows computer name.
 | `<HOST>/backup.log` | `Backup-ToServer.ps1` | people | log of the backup |
 | `<HOST>/report.txt` | `reconfigure.sh` | people | what was installed, what is missing |
 | `<HOST>/reconfigure.log` | `reconfigure.sh` | people | log of the first boot |
+| `_tools/*.ps1` | `migratux collect` | the Windows PC during `collect` | copy of `collect/*.ps1`, replaced at every `collect` |
 | `_assign/<mac-with-hyphens>` | `migratux assign` | `migratux`, `reconfigure.sh` | one line: the `<HOST>` this MAC counts as. While a host has assignments, jobs go only to these MACs, not to the ones in its inventory. |
 
 ### manifest.sha256

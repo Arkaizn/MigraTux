@@ -12,6 +12,9 @@
 #   migratux assign HOST MAC        treat MAC as HOST instead of the MACs in its inventory
 #                                   (lab: install on another VM)
 #   migratux unassign HOST          back to the MACs of the inventory
+#   migratux collect USER@WINDOWS-IP
+#                                   run inventory + backup on a Windows PC from here, over SSH
+#                                   (needs the OpenSSH server on the Windows PC, docs/lab-setup.md)
 #
 # HOST is the Windows computer name = the folder in the share. A job stays
 # until the client reports that it is done. Settings: server/.env.
@@ -27,7 +30,7 @@ MIN_DISK_MB=25000
 MIN_RAM_MB=3000
 
 usage() {
-    sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 2
 }
 
@@ -299,6 +302,62 @@ cmd_unassign() {
     mtx_log "unassign: $(basename "$dir"), $n assignment(s) removed"
 }
 
+# collect_script: the PowerShell that runs on the Windows PC. It fetches the
+# scripts from the share (_tools), so the PC needs no copy of the repo.
+# The values come from .env, which allows no quotes, spaces or $.
+collect_script() {
+    cat <<PS
+\$share = '\\\\$SERVER_IP\\$SHARE_NAME'
+\$work = Join-Path \$env:LOCALAPPDATA 'MigraTux'
+& net.exe use \$share '$SMB_PASSWORD' '/user:$SMB_USER' | Out-Null
+if (\$LASTEXITCODE -ne 0) { Write-Host "MigraTux: cannot log in to \$share (net use, exit \$LASTEXITCODE)"; exit 1 }
+New-Item -ItemType Directory -Path \$work -Force | Out-Null
+Copy-Item -Path (Join-Path \$share '_tools\\*.ps1') -Destination \$work -Force
+if (-not (Test-Path -LiteralPath (Join-Path \$work 'Backup-ToServer.ps1'))) { Write-Host "MigraTux: the scripts did not arrive in \$work"; exit 1 }
+\$out = Join-Path \$work 'out'
+& (Join-Path \$work 'Get-Inventory.ps1') -OutDir \$out
+if (\$LASTEXITCODE -ne 0) { Write-Host "MigraTux: the inventory failed (exit \$LASTEXITCODE)"; exit \$LASTEXITCODE }
+& (Join-Path \$work 'Backup-ToServer.ps1') -InventoryPath (Join-Path \$out "inventory-\$env:COMPUTERNAME.csv") -Destination \$share
+exit \$LASTEXITCODE
+PS
+}
+
+cmd_collect() {
+    local target="${1:-}" tools marker encoded rc=0 f host
+    [[ -n "$target" && $# -eq 1 ]] || usage
+    [[ "$target" == ?*@?* && "$target" != -* ]] || mtx_die "collect needs USER@WINDOWS-IP (the Windows login and the IP of the PC, see ipconfig), got '$target'"
+    command -v ssh > /dev/null || mtx_die "ssh is not installed on this server (sudo apt install openssh-client)"
+
+    tools="$MTX_SHARE/_tools"
+    mkdir -p "$tools"
+    cp "$MTX_REPO_DIR"/collect/*.ps1 "$tools/"
+    chmod a+rX "$tools" "$tools"/*.ps1
+    marker="$(mktemp)"
+    encoded="$(collect_script | iconv -f UTF-8 -t UTF-16LE | base64 -w 0)"
+
+    mtx_log "collect: inventory + backup on $target over SSH (asks for the Windows password of ${target%@*})"
+    ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 "$target" \
+        "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encoded" || rc=$?
+
+    host=""
+    for f in "$MTX_SHARE"/*/manifest.sha256; do
+        if [[ -r "$f" && "$f" -nt "$marker" ]]; then
+            host="$(basename "$(dirname "$f")")"
+        fi
+    done
+    rm -f "$marker"
+    case "$rc" in
+        0)   ;;
+        3)   mtx_die "collect: not enough free space on the server for the data of $target. Nothing was copied." ;;
+        4)   mtx_die "collect: some files of $target could not be copied. The backup is NOT complete (see backup.log in its folder in the share)." ;;
+        255) mtx_die "collect: no SSH connection to $target. Is the PC on, the IP right and the OpenSSH server set up (docs/lab-setup.md, part 3)?" ;;
+        *)   mtx_die "collect: failed on $target (exit $rc), see the lines above" ;;
+    esac
+    [[ -n "$host" ]] || mtx_die "collect: the PC reported success but no new backup arrived in $MTX_SHARE"
+    mtx_log "collect: $host is ready (inventory + backup on the server)"
+    echo "Weiter mit: ./migratux status $host   und   ./migratux start $host"
+}
+
 main() {
     local cmd="${1:-}"
     [[ -n "$cmd" ]] || usage
@@ -316,6 +375,7 @@ main() {
         stop)     cmd_stop "$@" ;;
         assign)   cmd_assign "$@" ;;
         unassign) cmd_unassign "$@" ;;
+        collect)  cmd_collect "$@" ;;
         *)        usage ;;
     esac
 }

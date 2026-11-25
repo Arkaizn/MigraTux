@@ -17,6 +17,7 @@ Status: prototype. All parts (M1–M7) are written and pass the automatic tests,
 ```
 Windows PC:   .\collect\Get-Inventory.ps1          -> inventory CSV
               .\collect\Backup-ToServer.ps1        -> files + CSV on the server, verified
+              (or from the server: ./migratux collect <USER>@<PC-IP>, runs both over SSH)
 Server:       ./migratux start <PC-NAME>           -> job for the next network boot
 PC:           boot from the network (PXE)          -> disk image to the server, Ubuntu installs,
                                                       first boot installs apps and restores files

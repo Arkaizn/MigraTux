@@ -33,7 +33,10 @@ Run `./setup.sh` again after every `git pull` or change of `.env`: it keeps the 
 ./migratux stop HOST|MAC                 remove the PXE job
 ./migratux assign HOST MAC               lab: install HOST on another machine
 ./migratux unassign HOST
+./migratux collect USER@WINDOWS-IP       inventory + backup on a Windows PC, started from here (SSH)
 ```
+
+`collect` copies `collect/*.ps1` into the share (`_tools/`), logs in to the Windows PC over SSH (it asks for the Windows password) and runs them there. The Windows PC needs the OpenSSH server once ([lab-setup.md](../docs/lab-setup.md), part 3) but no copy of the repo.
 
 A PC installs **only** when it has a job (`start`/`rollback`). Without a job, a PC that boots from the network just starts from its disk. `start HOST` refuses when the backup is not finished or the disk is too small. The client removes its job itself when it is done.
 
