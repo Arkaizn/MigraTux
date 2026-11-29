@@ -121,3 +121,10 @@ Attach:
 - the log file: `C:\Migratux\out\backup.log`
 - the output of steps 2, 4 and 7
 - a screenshot of: the red message in run C
+
+## Results
+Result files are in [results/](results/).
+
+| Date | Result | File |
+|---|---|---|
+| 2026-11-29 | PARTIAL: run A only (through `migratux collect`, 86 files, OK in run 2 with `ALL-FILES-OK`); runs B and C not done | [results/M2-2026-11-29.md](results/M2-2026-11-29.md) |

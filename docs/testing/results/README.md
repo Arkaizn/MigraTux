@@ -32,3 +32,6 @@ Results of the manual VM tests, next to the guides in [`docs/testing/`](../).
 | M1 | 2026-11-17 | OK (Windows 10, PowerShell 5.1; Store apps not listed: known limit) | [M1-2026-11-17.md](M1-2026-11-17.md) |
 | M0 | 2026-11-17 | OK (contract checker and Pester on Windows PowerShell 5.1: Failed 0, Skipped 3) | [M0-2026-11-17.md](M0-2026-11-17.md) |
 | M7 | 2026-11-18 | PARTIAL (part 1 OK: help, status, refusals, start/stop, log; parts 2–3 pending with M5/M6) | [M7-2026-11-18.md](M7-2026-11-18.md) |
+| M5+M6 | 2026-11-29 | PARTIAL, two runs. Run 1: Windows came back per tester, no server evidence (server reset since). Run 2 (demo video): full chain proven by log, events and video (network boot → login about 15 min, restore 1:50 min, 86/86 files OK); status showed `report` instead of `finished`; rollback failed twice on a full server disk until the LV was extended | [M5-M6-2026-11-29.md](M5-M6-2026-11-29.md) |
+| M2 | 2026-11-29 | PARTIAL (run A only, through `migratux collect`: OK in run 2, 86 files, `ALL-FILES-OK`; runs B and C not done) | [M2-2026-11-29.md](M2-2026-11-29.md) |
+| M7 | 2026-11-29 | PARTIAL (run 2: info screen and status texts OK; last state `report` instead of `finished`; step 7 not done) | [M7-2026-11-29.md](M7-2026-11-29.md) |

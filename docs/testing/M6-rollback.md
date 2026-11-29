@@ -106,3 +106,10 @@ Problem (if any): what you saw, at which step
 Attach:
 - the log files: `~/m6-status.txt`, `~/m6-http.log`, `~/m6-migratux.log`
 - a screenshot of: the broken boot (step 5), the restore running, Windows with `ROLLBACK-TEST.txt` (step 8)
+
+## Results
+Result files are in [results/](results/).
+
+| Date | Result | File |
+|---|---|---|
+| 2026-11-29 | not run with this guide. Rollback after a working install with the combined guide (run 2: restore 1:50 min, Windows back without boot menu; failed first on a full server disk); broken install (steps 4-5) not done | [results/M5-M6-2026-11-29.md](results/M5-M6-2026-11-29.md) |

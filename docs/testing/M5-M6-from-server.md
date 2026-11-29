@@ -106,3 +106,10 @@ Problem (if any): what you saw, at which step
 Attach:
 - the log files: `report.txt`, `reconfigure.log`, `~/m56-status-linux.txt`, `~/m56-status.txt`, `~/m56-http.log`, `~/m56-migratux.log`
 - a screenshot of: the `collect` output, the info screen, the Linux desktop with the files, the restore running, Windows with `ROLLBACK-TEST.txt`
+
+## Results
+Result files are in [results/](results/).
+
+| Date | Result | File |
+|---|---|---|
+| 2026-11-29 | PARTIAL, two runs. Run 2 (demo video): full chain and rollback proven by server evidence and video; status showed `report` instead of `finished`; rollback failed on a full server disk until the LV was extended; `ROLLBACK-TEST.txt` not done | [results/M5-M6-2026-11-29.md](results/M5-M6-2026-11-29.md) |

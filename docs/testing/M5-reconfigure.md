@@ -116,3 +116,10 @@ Problem (if any): what you saw, at which step
 Attach:
 - the log files: `report.txt`, `reconfigure.log`, `firstboot.log`, `install.log`, `~/m5-status.txt`
 - a screenshot of: the info screen, the desktop with the files, the report
+
+## Results
+Result files are in [results/](results/).
+
+| Date | Result | File |
+|---|---|---|
+| 2026-11-29 | not run with this guide. The first boot ran on `mtx-win` with the combined guide (run 2: 8 apps installed, 86/86 files OK); 2000 files not done | [results/M5-M6-2026-11-29.md](results/M5-M6-2026-11-29.md) |

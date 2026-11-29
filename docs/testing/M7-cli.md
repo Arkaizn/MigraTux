@@ -120,3 +120,4 @@ Logs and screenshots are in [results/m7/](results/m7/).
 | Date | Result | File |
 |---|---|---|
 | 2026-11-18 | PARTIAL: part 1 (steps 1–4) OK; parts 2 and 3 pending (with M5 and M6) | [results/M7-2026-11-18.md](results/M7-2026-11-18.md) |
+| 2026-11-29 | PARTIAL: run 2: info screen and part 3 status texts OK; last state `report` instead of `finished`; step 7 not done | [results/M7-2026-11-29.md](results/M7-2026-11-29.md) |
