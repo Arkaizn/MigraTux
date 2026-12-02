@@ -34,7 +34,7 @@
   if (Test-Path .git) { git pull } else { git clone https://github.com/Arkaizn/MigraTux.git . }
   ```
   The `.` at the end puts the code straight into `C:\Migratux` (no `Migratux\MigraTux`); this only works in an empty folder. If `git clone` says "already exists and is not an empty directory", the folder is not the repo: see [lab-setup.md](../lab-setup.md), part 3.
-- In the commands below replace `192.168.80.130` with your server IP and the password with `SMB_PASSWORD` from `server/.env`.
+- Replace `<SERVER_IP>` in the commands below with the `SERVER_IP` from `server/.env` (`ip -4 -br addr` on the server). The Windows scripts do not read `server/.env`; you must type the IP yourself. Replace the password with `SMB_PASSWORD` from `server/.env`.
 
 ## Steps
 
@@ -45,7 +45,7 @@
    cd C:\Migratux
    .\collect\Get-Inventory.ps1 -OutDir C:\Migratux\out
    .\collect\Backup-ToServer.ps1 -InventoryPath C:\Migratux\out\inventory-$env:COMPUTERNAME.csv `
-       -Destination \\192.168.80.130\migratux -User migratux -Password ChangeMe-Lab1
+       -Destination \\<SERVER_IP>\migratux -User migratux -Password ChangeMe-Lab1
    echo "exit code: $LASTEXITCODE"
    ```
 2. On `mtx-server` (replace `<HOST>` with the Windows computer name):
@@ -99,6 +99,7 @@
 
 ## If it fails
 - `net use failed` / "Cannot log in": wrong password, or Windows still has an old connection: `net use * /delete` and try again.
+- `Systemfehler 67` / "Der Netzwerkname wurde nicht gefunden": wrong IP in `-Destination` (still the example IP?) or Windows is in another network than the server. Compare `ipconfig` on Windows with `SERVER_IP` in `server/.env` (first three numbers the same) and test with `Test-NetConnection <SERVER_IP> -Port 445` (`TcpTestSucceeded : True`).
 - `FAILED <file>: … being used by another process`: a program has the file open (e.g. Outlook). Close it. The backup then ends with exit code 4 and writes no manifest: that is intended.
 - `FAILED` for paths longer than 260 characters: known limit of Windows PowerShell 5.1. Note the path.
 - Very slow in run B: note the time; each file is read twice for the checksum.

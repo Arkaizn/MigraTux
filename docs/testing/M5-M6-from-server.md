@@ -31,14 +31,14 @@ Difference to the other guides: [M5](M5-reconfigure.md) installs on the spare VM
   ```
 - Start `mtx-win` and log in once. Put a file `ROLLBACK-TEST.txt` with today's date on the Desktop. Note the user name (`whoami`). Leave Windows running.
 - Find the IP of `mtx-win` from the server: `cd ~/MigraTux/server && ./migratux scan`. It is the line with System `Windows` and SSH `ja`. (Or `ipconfig` on Windows.)
-- In the commands below replace `vmadmin@192.168.80.131` with your Windows user and IP, and `<HOST>` with the Windows computer name (the server prints it in step 1).
+- Replace `<WIN_IP>` in the commands below with the `SERVER_IP` from `server/.env` (`ip -4 -br addr` on the server). The Windows scripts do not read `server/.env`; you must type the IP yourself.
 - Safety net: you take the VMware snapshot `win-before-migration` in step 3, when Windows is shut down.
 
 ## Steps
 1. On `mtx-server`: inventory + backup of the Windows PC. It asks once whether to trust the PC (`yes`) and for the Windows password.
    ```bash
    cd ~/MigraTux/server
-   ./migratux collect vmadmin@192.168.80.131
+   ./migratux collect vmadmin@<WIN_IP>
    ./migratux status                                  # <HOST>: Backup ja (N Dateien)
    wc -l data/share/<HOST>/manifest.sha256            # N, needed for the check later
    ```
@@ -46,7 +46,7 @@ Difference to the other guides: [M5](M5-reconfigure.md) installs on the spare VM
 2. Set the job and shut Windows down completely, both from the server:
    ```bash
    ./migratux start <HOST>                            # disk image + install
-   ssh vmadmin@192.168.80.131 shutdown /s /t 0
+   ssh vmadmin@<WIN_IP> shutdown /s /t 0
    ```
 3. When the VM is off: take the VMware snapshot `win-before-migration`. Then start it **from the network**: VM > Power > Power On to Firmware > "EFI Network". Start a stopwatch. Do not touch the VM again.
 4. Watch on the server:

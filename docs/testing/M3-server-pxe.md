@@ -42,11 +42,11 @@ All VMs on VMware NAT (VMnet8).
 3. Power on `mtx-pxe`. Do **not** press anything. Its disk is empty, so VMware boots from the network by itself.
 4. Watch the screen of `mtx-pxe`: after the network boot messages a menu appears with "Von der Festplatte starten" and "Manuell: Ubuntu installieren …". After 8 seconds it takes the first entry; the disk is empty, so the VM then reports that there is nothing to boot. That is correct. Take a screenshot of the menu. Power the VM off.
 5. Start `mtx-win`.
-6. On `mtx-win`, in PowerShell (replace the IP):
+6. On `mtx-win`, in PowerShell (replace `<SERVER_IP>` with the IP from step 1; Windows does not read `server/.env`):
    ```powershell
-   net use \\192.168.80.130\migratux ChangeMe-Lab1 /user:migratux
-   "hello" | Set-Content \\192.168.80.130\migratux\test.txt
-   dir \\192.168.80.130\migratux
+   net use \\<SERVER_IP>\migratux ChangeMe-Lab1 /user:migratux
+   "hello" | Set-Content \\<SERVER_IP>\migratux\test.txt
+   dir \\<SERVER_IP>\migratux
    ```
 7. Back on `mtx-server`: `cat data/share/test.txt` shows `hello`. Then `rm data/share/test.txt` (if "permission denied": `sudo rm`).
 8. Save the logs: `docker compose logs > ~/m3-compose.log`
@@ -69,7 +69,7 @@ All VMs on VMware NAT (VMnet8).
 - Secure Boot error: send a screenshot. The boot loader is Ubuntu's signed shim.
 - `nfs` is not "running" (it restarts again and again): `docker compose logs nfs` names the reason in a line with `ERROR:`. Most often `setup.sh` has not unpacked the ISO yet, or `SERVER_IP` / `PXE_INTERFACE` in `server/.env` do not fit the server.
 - `net use` error 86 ("Systemfehler 86"): wrong SMB user or password. The share user is `SMB_USER` from `server/.env` (default `migratux`), not `ADMIN_USER`.
-- `net use` error 53 / 67: Windows cannot reach port 445. Check `docker compose ps` and `sudo ss -ltnp | grep 445`.
+- `net use` error 53 / 67 ("Der Netzwerkname wurde nicht gefunden"): Windows cannot reach the share. Most often the IP in the command is wrong (still the example IP?) or Windows is in another network than the server: the first three numbers of `ipconfig` on Windows and `SERVER_IP` must be the same. Test on Windows: `Test-NetConnection <SERVER_IP> -Port 445` must say `TcpTestSucceeded : True`. On the server check `docker compose ps` and `sudo ss -ltnp | grep 445`.
 - `docker compose up` says port 445 or 8080 is in use: another service on the server uses it.
 
 ## What to send back

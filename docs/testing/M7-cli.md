@@ -34,13 +34,13 @@ A technician controls a migration with one command on the server (`migratux stat
   if (Test-Path .git) { git pull } else { git clone https://github.com/Arkaizn/MigraTux.git . }
   ```
   The `.` at the end puts the code straight into `C:\Migratux` (no `Migratux\MigraTux`); this only works in an empty folder. If `git clone` says "already exists and is not an empty directory", the folder is not the repo: see [lab-setup.md](../lab-setup.md), part 3.
-- On `mtx-win`, Windows PowerShell: one inventory + backup, so the server knows one PC (replace `192.168.80.130` with your server IP):
+- On `mtx-win`, Windows PowerShell: one inventory + backup, so the server knows one PC (replace `<SERVER_IP>` with the `SERVER_IP` from `server/.env`; the Windows scripts do not read it):
   ```powershell
   Set-ExecutionPolicy -Scope Process Bypass
   cd C:\Migratux
   .\collect\Get-Inventory.ps1 -OutDir C:\Migratux\out
   .\collect\Backup-ToServer.ps1 -InventoryPath C:\Migratux\out\inventory-$env:COMPUTERNAME.csv `
-      -Destination \\192.168.80.130\migratux -User migratux -Password ChangeMe-Lab1
+      -Destination \\<SERVER_IP>\migratux -User migratux -Password ChangeMe-Lab1
   echo "exit code: $LASTEXITCODE"
   ```
 - On `mtx-server`: `./migratux status` now lists your Windows PC `<HOST>` with a backup.

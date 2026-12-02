@@ -26,6 +26,7 @@ Your computer needs 16 GB RAM, 150 GB free disk space and internet.
 ## 2. Set up the server
 
 Start `mtx-server`, log in and type these commands.
+> Tip: copy and paste does not work in the VMware console of Ubuntu Server. Log in over SSH from your own PC instead (`ssh <user>@<SERVER_IP>`), there you can paste the commands (Ctrl+Shift+V or right click).
 
 1. Get the code into `~/MigraTux` (`git pull` if the repo is already there, otherwise clone it into the empty folder; the `.` at the end avoids a nested `MigraTux/MigraTux`):
    ```bash
@@ -43,6 +44,7 @@ Start `mtx-server`, log in and type these commands.
    ip -4 -br addr
    ```
    Example output: `ens33  UP  192.168.80.130/24`. Here the name is `ens33` and the IP is `192.168.80.130`. Write yours down.
+> 	Tip: If the server has more than one network card, take the one in the **same network as the Windows Client and `mtx-client-pxe`**: the first three numbers of the IP must be the same as in `ipconfig` on Windows (e.g. `192.168.80.x`). If none fits, put the VMs on the same network in VMware first.
 3. Create the settings file:
    ```bash
    cd server
@@ -50,7 +52,8 @@ Start `mtx-server`, log in and type these commands.
    nano .env
    ```
    Skip the `cp` line if you took `.env` over in step 1. Change `SERVER_IP=` and `PXE_INTERFACE=` to your two values. Save with Ctrl+O, Enter. Close with Ctrl+X.
-4. Run the setup (downloads 3.9 GB and unpacks it, takes a while; needs 8 GB free disk space):
+>     Tip: Whenever you change `.env` later, run `./setup.sh` and `docker compose up -d` again, otherwise the server keeps the old values.
+4. Run the setup (downloads 3.9 GB and unpacks it, takes a while). It needs 8 GB free disk space, plus room for the backups and one compressed disk image per client; check with `df -h .`:
    ```bash
    ./setup.sh
    ```

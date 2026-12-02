@@ -36,13 +36,13 @@ This test uses the Windows VM itself as the PC that is migrated (the real path, 
   if (Test-Path .git) { git pull } else { git clone https://github.com/Arkaizn/MigraTux.git . }
   ```
   The `.` at the end puts the code straight into `C:\Migratux` (no `Migratux\MigraTux`); this only works in an empty folder. If `git clone` says "already exists and is not an empty directory", the folder is not the repo: see [lab-setup.md](../lab-setup.md), part 3.
-- On `mtx-win`: put a file `ROLLBACK-TEST.txt` with today's date on the Desktop. Then run inventory + backup in Windows PowerShell (replace `192.168.80.130` with your server IP) and note the computer name `<HOST>` (`hostname`):
+- On `mtx-win`: put a file `ROLLBACK-TEST.txt` with today's date on the Desktop. Then run inventory + backup in Windows PowerShell (replace `<SERVER_IP>` with the `SERVER_IP` from `server/.env`; the Windows scripts do not read it):
   ```powershell
   Set-ExecutionPolicy -Scope Process Bypass
   cd C:\Migratux
   .\collect\Get-Inventory.ps1 -OutDir C:\Migratux\out
   .\collect\Backup-ToServer.ps1 -InventoryPath C:\Migratux\out\inventory-$env:COMPUTERNAME.csv `
-      -Destination \\192.168.80.130\migratux -User migratux -Password ChangeMe-Lab1
+      -Destination \\<SERVER_IP>\migratux -User migratux -Password ChangeMe-Lab1
   echo "exit code: $LASTEXITCODE"
   ```
 - Shut Windows down **completely**: `shutdown /s /t 0` in PowerShell.
