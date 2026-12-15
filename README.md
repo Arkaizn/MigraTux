@@ -97,12 +97,14 @@ The PC is ready when its line says `Windows` and SSH `ja`.
 
 ### 3. On the server: inventory and backup
 
+Once the server can reach the PC over SSH, collect and back up from the server:
+
 ```bash
 ./migratux collect <USER>@<PC-IP>    # asks for the Windows password of USER
 ./migratux status                    # the PC is listed with "Backup: ja"
 ```
 
-`collect` runs the inventory and the backup on the Windows PC over SSH. The PC needs no copy of the repo. The files and the inventory CSV land in the share on the server, in a folder with the name of the PC.
+`collect` runs the inventory and the backup on the Windows PC. The PC needs no copy of the repo. The files and the inventory CSV land in the share on the server, in a folder with the name of the PC.
 
 ### 4. On the server: start the migration
 
@@ -144,19 +146,6 @@ docker compose logs pxe | grep 'hosts/'    # "grub/hosts/<MAC>.cfg not found" sh
 ```
 
 Boot the PC from the network again. It writes the disk image back and Windows starts as before. This needs a disk image, so it does not work after `start --no-image`.
-
-### Without SSH
-
-Steps 1 to 3 can also be done by hand on the Windows PC, with a copy of the repo:
-
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\collect\Get-Inventory.ps1 -OutDir C:\migratux\out
-.\collect\Backup-ToServer.ps1 -InventoryPath C:\migratux\out\inventory-$env:COMPUTERNAME.csv `
-    -Destination \\<SERVER_IP>\migratux -User migratux -Password <SMB_PASSWORD from server/.env>
-```
-
-Then continue with step 4.
 
 ### All commands
 
