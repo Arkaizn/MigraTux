@@ -15,10 +15,10 @@ MigraTux migrates the Windows PCs of small Swiss businesses (KMU) to Linux, with
 The same as commands:
 
 ```
-Windows PC:   .\collect\Get-Inventory.ps1          -> inventory CSV
-              .\collect\Backup-ToServer.ps1        -> files + CSV on the server, verified
-              (or from the server: ./migratux collect <USER>@<PC-IP>, runs both over SSH)
-Server:       ./migratux start <PC-NAME>           -> job for the next network boot
+Windows PC:   Enable-Ssh.ps1 (once, as administrator) -> the server can reach the PC over SSH
+Server:       ./migratux scan                      -> find the PC in the network
+              ./migratux collect <USER>@<PC-IP>    -> inventory CSV + files on the server, verified
+              ./migratux start <PC-NAME>           -> job for the next network boot
 PC:           boot from the network (PXE)          -> disk image to the server, Ubuntu installs,
                                                       first boot installs apps and restores files
 Server:       ./migratux status                    -> follow every step
@@ -74,7 +74,80 @@ Run `./setup.sh` again after every `git pull` or change of `.env`. Details: [ser
 
 ## Usage
 
-**1. Collect and back up**, either on the Windows PC:
+All commands on the server run in `server/`. `HOST` is the Windows computer name of the PC; `collect` prints it at the end.
+
+### 1. On the Windows PC: switch on SSH (once per PC)
+
+Open **Windows PowerShell as administrator** and run this one line. It installs and starts the Windows OpenSSH server and opens port 22 in the firewall:
+
+```powershell
+iex (curl.exe -sL https://raw.githubusercontent.com/Arkaizn/MigraTux/main/collect/Enable-Ssh.ps1 | Out-String)
+```
+
+The Windows user needs a password; SSH does not log in without one. The same by hand: [lab-setup.md](docs/lab-setup.md), part 3.
+
+### 2. On the server: find the PC
+
+```bash
+./migratux scan                      # devices in the network of SERVER_IP: IP, MAC, Windows or not, SSH yes/no
+./migratux scan 192.168.80.0/24      # or another network
+```
+
+The PC is ready when its line says `Windows` and SSH `ja`.
+
+### 3. On the server: inventory and backup
+
+```bash
+./migratux collect <USER>@<PC-IP>    # asks for the Windows password of USER
+./migratux status                    # the PC is listed with "Backup: ja"
+```
+
+`collect` runs the inventory and the backup on the Windows PC over SSH. The PC needs no copy of the repo. The files and the inventory CSV land in the share on the server, in a folder with the name of the PC.
+
+### 4. On the server: start the migration
+
+Pick one:
+
+```bash
+./migratux start HOST                # save a disk image for the rollback, then install Linux.
+                                     # An image that already exists is kept
+./migratux start HOST --new-image    # the same, but replace an existing disk image
+./migratux start HOST --no-image     # install without a disk image: faster, but NO rollback
+```
+
+`start` only writes a job for the next network boot; nothing happens to the PC yet. It refuses when the backup is not finished or the disk is smaller than 25 GB (`--force` ignores both).
+
+### 5. On the PC: boot from the network
+
+Restart the PC and choose network boot (PXE) in its boot menu. The entry `MigraTux: migrate HOST (startet automatisch)` starts by itself after 5 seconds. The PC then saves the disk image, installs Ubuntu, restarts, installs the replacement apps and restores the files. No input is needed.
+
+Follow it on the server:
+
+```bash
+./migratux status HOST               # last step of the PC
+```
+
+When the PC is done, it removes its job itself. On the new Linux PC, the report is in `MigraTux-Bericht.txt` on each user's Desktop. Printers, network drives and app settings must still be set up by hand.
+
+**The boot menu shows only "Von der Festplatte starten"?** Then the server has no job for the MAC address the PC boots with. This happens when the firmware uses another MAC than Windows, e.g. a laptop with a USB Ethernet adapter ([#1](https://github.com/Arkaizn/MigraTux/issues/1)). Find the MAC in the boot log and tell the server that it is this PC:
+
+```bash
+docker compose logs pxe | grep 'hosts/'    # "grub/hosts/<MAC>.cfg not found" shows the MAC that asked
+./migratux assign HOST <MAC>
+./migratux start HOST                      # again, so the job is written for this MAC
+```
+
+### 6. If something went wrong: rollback
+
+```bash
+./migratux rollback HOST             # checks the disk image, then writes a job
+```
+
+Boot the PC from the network again. It writes the disk image back and Windows starts as before. This needs a disk image, so it does not work after `start --no-image`.
+
+### Without SSH
+
+Steps 1 to 3 can also be done by hand on the Windows PC, with a copy of the repo:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
@@ -83,29 +156,24 @@ Set-ExecutionPolicy -Scope Process Bypass
     -Destination \\<SERVER_IP>\migratux -User migratux -Password <SMB_PASSWORD from server/.env>
 ```
 
-or from the server, over SSH (the PC needs no copy of the repo):
+Then continue with step 4.
 
-```bash
-./migratux scan                      # which devices in the network are Windows PCs
-./migratux collect <USER>@<PC-IP>    # runs inventory + backup on that PC, asks for its Windows password
-```
-
-**2. Migrate, follow, roll back** (on the server, in `server/`):
+### All commands
 
 ```
+./migratux scan [NETWORK]                devices in the client network, which are Windows
+./migratux collect USER@WINDOWS-IP       inventory + backup on a Windows PC, started from here (SSH)
 ./migratux status [HOST]                 clients, backup, disk image, PXE job, last step
 ./migratux start HOST [--no-image|--new-image] [--force]
                                          next network boot: disk image, then install Linux
 ./migratux start MAC                     install only, for a PC without inventory (test VMs)
 ./migratux rollback HOST [--no-verify]   next network boot: write the disk image back (Windows)
 ./migratux stop HOST|MAC                 remove the PXE job
-./migratux assign HOST MAC               lab: install HOST on another machine
+./migratux assign HOST MAC               treat MAC as HOST, instead of the MACs of its inventory
 ./migratux unassign HOST                 back to the MACs of the inventory
-./migratux collect USER@WINDOWS-IP       inventory + backup on a Windows PC, started from here (SSH)
-./migratux scan [NETWORK]                devices in the client network, which are Windows
 ```
 
-After `start` or `rollback`, boot the PC from the network. `start HOST` refuses when the backup is not finished or the disk is too small. When the PC is done, it removes its job itself. On the new Linux PC, the report is in `MigraTux-Bericht.txt` on each user's Desktop. Printers, network drives and app settings must still be set up by hand.
+A PC installs **only** when it has a job. Without a job, a PC that boots from the network just starts from its disk.
 
 Logs on the server: `server/data/log/migratux.log` and `docker compose logs`.
 

@@ -38,7 +38,7 @@ Run `./setup.sh` again after every `git pull` or change of `.env`: it keeps the 
 ./migratux start MAC                     install only, for a PC without inventory
 ./migratux rollback HOST [--no-verify]   write the disk image back (Windows)
 ./migratux stop HOST|MAC                 remove the PXE job
-./migratux assign HOST MAC               lab: install HOST on another machine
+./migratux assign HOST MAC               treat MAC as HOST, instead of the MACs of its inventory
 ./migratux unassign HOST
 ./migratux collect USER@WINDOWS-IP       inventory + backup on a Windows PC, started from here (SSH)
 ./migratux scan [NETWORK]                which devices are in the client network, which are Windows
